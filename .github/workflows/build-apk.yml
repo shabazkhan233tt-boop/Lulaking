@@ -43,18 +43,20 @@ jobs:
           if [ -n "$SDKMGR" ]; then
             echo "Using sdkmanager: $SDKMGR"
             yes | "$SDKMGR" --licenses > /dev/null 2>&1 || true
-            "$SDKMGR" "platforms;android-35" "build-tools;35.0.0" "platform-tools" > /dev/null 2>&1 || true
+            yes | "$SDKMGR" "platforms;android-35" "build-tools;35.0.0" "platform-tools" || true
           fi
 
       - name: Install web dependencies & Capacitor 7
         run: |
           npm install --legacy-peer-deps
-          npm install --no-save --legacy-peer-deps @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          npm install --no-save --legacy-peer-deps @capacitor/core@7.6.11 @capacitor/cli@7.6.11 @capacitor/android@7.6.11
 
       - name: Build production web bundle
         run: |
           npm run build
           test -f dist/index.html
+          test -f dist/manifest.json
+          test -f dist/pwa-512x512.png
           test -f dist/src/assets/images/primum_logo_1798449580139.jpg
 
       - name: Generate Android project & sync web assets
@@ -63,12 +65,13 @@ jobs:
           ./node_modules/.bin/cap add android
           ./node_modules/.bin/cap sync android
           echo "sdk.dir=$ANDROID_HOME" > android/local.properties
+          sed -i 's/^org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8/' android/gradle.properties || true
 
       - name: Apply PRIMUM TRADE logo, adaptive icons & splash screens
         shell: bash
         run: |
           if ! python3 -c "import PIL" 2>/dev/null; then
-            python3 -m pip install --break-system-packages --quiet pillow || (sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil)
+            python3 -m pip install --break-system-packages pillow || (sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil)
           fi
           python3 scripts/generate_android_assets.py
           test -f android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png

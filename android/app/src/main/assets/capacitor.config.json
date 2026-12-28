@@ -1,0 +1,13 @@
+{
+	"appId": "com.primumtrade.app",
+	"appName": "PRIMUM TRADE",
+	"webDir": "dist",
+	"backgroundColor": "#07080d",
+	"server": {
+		"androidScheme": "https"
+	},
+	"android": {
+		"backgroundColor": "#07080d",
+		"allowMixedContent": false
+	}
+}
