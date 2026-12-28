@@ -14,29 +14,42 @@ jobs:
   build-apk:
     name: Build PRIMUM TRADE APK
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 22
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "24.x"
 
       - name: Setup Java 21 (Temurin)
         uses: actions/setup-java@v4
         with:
           distribution: "temurin"
           java-version: "21"
-          cache: "gradle"
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Ensure Android SDK & licenses
+        shell: bash
+        run: |
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "Using Android SDK at: $SDK_DIR"
+          test -d "$SDK_DIR"
+          SDKMGR="$(command -v sdkmanager || ls "$SDK_DIR"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -n 1 || true)"
+          if [ -n "$SDKMGR" ]; then
+            echo "Using sdkmanager: $SDKMGR"
+            yes | "$SDKMGR" --licenses > /dev/null 2>&1 || true
+            "$SDKMGR" "platforms;android-35" "build-tools;35.0.0" "platform-tools" > /dev/null 2>&1 || true
+          fi
 
-      - name: Install web dependencies
-        run: npm install --legacy-peer-deps
+      - name: Install web dependencies & Capacitor 7
+        run: |
+          npm install --legacy-peer-deps
+          npm install --no-save --legacy-peer-deps @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
 
       - name: Build production web bundle
         run: |
@@ -44,18 +57,19 @@ jobs:
           test -f dist/index.html
           test -f dist/src/assets/images/primum_logo_1798449580139.jpg
 
-      - name: Install Capacitor Android CLI (v7)
-        run: npm install --no-save --legacy-peer-deps @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
-
       - name: Generate Android project & sync web assets
         run: |
           rm -rf android
-          npx cap add android
-          npx cap sync android
+          ./node_modules/.bin/cap add android
+          ./node_modules/.bin/cap sync android
+          echo "sdk.dir=$ANDROID_HOME" > android/local.properties
 
       - name: Apply PRIMUM TRADE logo, adaptive icons & splash screens
+        shell: bash
         run: |
-          python3 -c "import PIL" 2>/dev/null || python3 -m pip install --break-system-packages --quiet pillow
+          if ! python3 -c "import PIL" 2>/dev/null; then
+            python3 -m pip install --break-system-packages --quiet pillow || (sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil)
+          fi
           python3 scripts/generate_android_assets.py
           test -f android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
           test -f android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png

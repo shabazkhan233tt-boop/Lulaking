@@ -149,14 +149,20 @@ def main() -> None:
     styles_path = values_dir / "styles.xml"
     if styles_path.exists():
         styles = styles_path.read_text(encoding="utf-8")
-        if "android:statusBarColor" not in styles and "</style>" in styles:
+        if "android:statusBarColor" not in styles:
             insertion = (
                 f'        <item name="android:windowBackground">@color/ic_launcher_background</item>\n'
                 f'        <item name="android:statusBarColor">{BG_HEX}</item>\n'
                 f'        <item name="android:navigationBarColor">{BG_HEX}</item>\n'
             )
-            styles = styles.replace("</style>", insertion + "    </style>", 1)
-            styles_path.write_text(styles, encoding="utf-8")
+            styles, count = re.subn(
+                r'(<style\s+name="AppTheme"\s+parent="[^"]*">)',
+                r"\1\n" + insertion.rstrip("\n"),
+                styles,
+                count=1,
+            )
+            if count > 0:
+                styles_path.write_text(styles, encoding="utf-8")
 
     # Ensure INTERNET permission is present in AndroidManifest.xml
     if MANIFEST_PATH.exists():
