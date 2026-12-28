@@ -1,0 +1,32 @@
+{
+  "id": "/",
+  "name": "PRIMUM TRADE",
+  "short_name": "PRIMUM TRADE",
+  "description": "Practice virtual stock and gold trading with simulated market charts, portfolio analytics, learning courses, and leaderboards.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#08070d",
+  "background_color": "#08070d",
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
