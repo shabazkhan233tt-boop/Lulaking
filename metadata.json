@@ -1,0 +1,6 @@
+{
+  "name": "PRIMUM TRADE",
+  "description": "Trade • Learn • Grow — A premium virtual stock trading education platform with simulated live markets, interactive candlestick charts, portfolio analytics, beginner courses, leaderboards, and a secure admin panel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

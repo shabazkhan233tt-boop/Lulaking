@@ -1,0 +1,231 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Private user account, profile metadata, and virtual trading wallet balance. Contains PII (email).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "username": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "virtualBalance": { "type": "number" },
+        "startingBalance": { "type": "number" },
+        "totalInvested": { "type": "number" },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "username", "displayName", "virtualBalance", "startingBalance", "totalInvested", "role", "status", "createdAt", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII trader ranking snapshot for weekly and monthly virtual trading leaderboards.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "totalValue": { "type": "number" },
+        "weeklyReturnPct": { "type": "number" },
+        "monthlyReturnPct": { "type": "number" },
+        "profitAmount": { "type": "number" },
+        "tradesCount": { "type": "number" },
+        "badge": { "type": "string", "maxLength": 32 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "totalValue", "weeklyReturnPct", "monthlyReturnPct", "profitAmount", "tradesCount", "updatedAt"]
+    },
+    "Holding": {
+      "title": "Holding",
+      "description": "Owned simulated shares for a stock symbol in a user's virtual portfolio.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "symbol": { "type": "string", "minLength": 1, "maxLength": 20, "pattern": "^[A-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "exchange": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "quantity": { "type": "number" },
+        "avgPrice": { "type": "number" },
+        "sector": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "symbol", "companyName", "exchange", "quantity", "avgPrice", "sector", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Immutable simulated BUY, SELL, or VIRTUAL_TOPUP ledger record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "symbol": { "type": "string", "minLength": 1, "maxLength": 20, "pattern": "^[A-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "type": { "type": "string", "enum": ["BUY", "SELL", "VIRTUAL_TOPUP"] },
+        "quantity": { "type": "number" },
+        "price": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["COMPLETED"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "symbol", "companyName", "type", "quantity", "price", "totalAmount", "status", "createdAt"]
+    },
+    "WatchlistItem": {
+      "title": "WatchlistItem",
+      "description": "Stock symbol bookmarked in a user's watchlist.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "symbol": { "type": "string", "minLength": 1, "maxLength": 20, "pattern": "^[A-Z0-9_\\-]+$" },
+        "addedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "symbol", "addedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User-scoped notification message for trades, learning milestones, rewards, and announcements.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "type": { "type": "string", "enum": ["BUY", "SELL", "LEARN", "ADMIN", "REWARD"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "title", "message", "type", "read", "createdAt"]
+    },
+    "LearningProgress": {
+      "title": "LearningProgress",
+      "description": "User progress on a beginner stock market course.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "completedLessons": { "type": "array" },
+        "quizScore": { "type": "number" },
+        "quizPassed": { "type": "boolean" },
+        "completed": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "courseId", "completedLessons", "quizScore", "quizPassed", "completed", "updatedAt"]
+    },
+    "QuizResult": {
+      "title": "QuizResult",
+      "description": "Recorded score for an individual quiz attempt.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "score": { "type": "number" },
+        "totalQuestions": { "type": "number" },
+        "correctAnswers": { "type": "number" },
+        "passed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "courseId", "score", "totalQuestions", "correctAnswers", "passed", "createdAt"]
+    },
+    "Stock": {
+      "title": "Stock",
+      "description": "Simulated stock instrument managed by administrators.",
+      "type": "object",
+      "properties": {
+        "symbol": { "type": "string", "minLength": 1, "maxLength": 20, "pattern": "^[A-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "exchange": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "sector": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "price": { "type": "number" },
+        "previousClose": { "type": "number" },
+        "open": { "type": "number" },
+        "high": { "type": "number" },
+        "low": { "type": "number" },
+        "volume": { "type": "string", "maxLength": 24 },
+        "marketCap": { "type": "string", "maxLength": 32 },
+        "peRatio": { "type": "number" },
+        "week52High": { "type": "number" },
+        "week52Low": { "type": "number" },
+        "color": { "type": "string", "maxLength": 24 },
+        "logoText": { "type": "string", "maxLength": 6 },
+        "about": { "type": "string", "maxLength": 600 },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["symbol", "name", "exchange", "sector", "price", "previousClose", "open", "high", "low", "volume", "marketCap", "peRatio", "week52High", "week52Low", "color", "logoText", "about", "active", "updatedAt"]
+    },
+    "Course": {
+      "title": "Course",
+      "description": "Educational trading course with lessons and quiz items managed by administrators.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "level": { "type": "string", "enum": ["Beginner", "Intermediate", "Advanced"] },
+        "durationMinutes": { "type": "number" },
+        "category": { "type": "string", "maxLength": 40 },
+        "order": { "type": "number" },
+        "lessons": { "type": "array" },
+        "quiz": { "type": "array" },
+        "published": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "description", "level", "durationMinutes", "category", "order", "lessons", "quiz", "published", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Global admin announcement displayed in the Notifications center.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "priority": { "type": "string", "enum": ["normal", "high"] },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "message", "priority", "createdBy", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Server-checked administrator role assignment document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "grantedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "AppConfig": {
+      "title": "AppConfig",
+      "description": "Global simulator configuration controlled by administrators.",
+      "type": "object",
+      "properties": {
+        "defaultVirtualBalance": { "type": "number" },
+        "maxVirtualTopUp": { "type": "number" },
+        "maintenanceMode": { "type": "boolean" },
+        "simulatorVolatility": { "type": "number" },
+        "bannerTitle": { "type": "string", "maxLength": 80 },
+        "bannerSubtitle": { "type": "string", "maxLength": 120 },
+        "leaderboardEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["defaultVirtualBalance", "maxVirtualTopUp", "maintenanceMode", "simulatorVolatility", "bannerTitle", "bannerSubtitle", "leaderboardEnabled", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/User" }, "description": "Private user profile and virtual trading balance." },
+    "/users/{userId}/holdings/{symbol}": { "schema": { "$ref": "#/entities/Holding" }, "description": "Owned simulated stock holdings." },
+    "/users/{userId}/transactions/{txId}": { "schema": { "$ref": "#/entities/Transaction" }, "description": "Immutable virtual transaction ledger." },
+    "/users/{userId}/watchlist/{symbol}": { "schema": { "$ref": "#/entities/WatchlistItem" }, "description": "User watchlisted stocks." },
+    "/users/{userId}/notifications/{notifId}": { "schema": { "$ref": "#/entities/Notification" }, "description": "User notifications." },
+    "/users/{userId}/learningProgress/{courseId}": { "schema": { "$ref": "#/entities/LearningProgress" }, "description": "User course completion progress." },
+    "/users/{userId}/quizResults/{resultId}": { "schema": { "$ref": "#/entities/QuizResult" }, "description": "User quiz attempt results." },
+    "/leaderboard/{userId}": { "schema": { "$ref": "#/entities/LeaderboardEntry" }, "description": "Public non-PII leaderboard entries." },
+    "/stocks/{symbol}": { "schema": { "$ref": "#/entities/Stock" }, "description": "Simulated stock catalog managed by admins." },
+    "/courses/{courseId}": { "schema": { "$ref": "#/entities/Course" }, "description": "Learning centre courses and quizzes." },
+    "/announcements/{announcementId}": { "schema": { "$ref": "#/entities/Announcement" }, "description": "Admin announcements." },
+    "/admins/{userId}": { "schema": { "$ref": "#/entities/AdminRecord" }, "description": "Administrator privilege registry." },
+    "/appConfig/{configId}": { "schema": { "$ref": "#/entities/AppConfig" }, "description": "Simulator app configuration." }
+  }
+}

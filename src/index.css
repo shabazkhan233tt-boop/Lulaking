@@ -1,0 +1,117 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Outfit", system-ui, sans-serif;
+  --font-sans: "DM Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --color-obsidian: #08070d;
+  --color-surface: #12101c;
+  --color-surface-elevated: #1a152a;
+  --color-surface-border: #2a2142;
+  --color-neon-purple: #9d3bff;
+  --color-neon-purple-bright: #b96bff;
+  --color-silver: #d4d8e2;
+  --color-profit: #22c55e;
+  --color-loss: #ef4444;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #08070d;
+    color: #f3f1fa;
+    font-family: "DM Sans", system-ui, sans-serif;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: "Outfit", system-ui, sans-serif;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.primum-wordmark-silver {
+  background: linear-gradient(180deg, #ffffff 0%, #d4d8e2 48%, #8f96a8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.primum-wordmark-purple {
+  background: linear-gradient(180deg, #e0aaff 0%, #a855f7 52%, #7e22ce 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.primum-balance-card {
+  background: linear-gradient(135deg, #28124d 0%, #170d2b 58%, #120b20 100%);
+  box-shadow: 0 12px 32px -12px rgba(157, 59, 255, 0.25), inset 0 1px 0 0 rgba(216, 180, 254, 0.16);
+}
+
+.primum-cta-glow {
+  background: linear-gradient(90deg, #7e22ce 0%, #a855f7 50%, #9333ea 100%);
+  box-shadow: 0 8px 24px -6px rgba(157, 59, 255, 0.55);
+}
+
+.primum-cta-glow:hover {
+  background: linear-gradient(90deg, #9333ea 0%, #b96bff 50%, #a855f7 100%);
+  box-shadow: 0 10px 28px -4px rgba(157, 59, 255, 0.72);
+}
+
+.primum-login-beam {
+  background:
+    radial-gradient(ellipse 65% 40% at 50% -5%, rgba(147, 51, 234, 0.28), transparent 70%),
+    linear-gradient(125deg, rgba(168, 85, 247, 0.16) 0%, transparent 24%, transparent 76%, rgba(126, 34, 206, 0.2) 100%),
+    #08070d;
+}
+
+.primum-splash-glow {
+  background:
+    radial-gradient(circle at 50% 34%, rgba(147, 51, 234, 0.36) 0%, rgba(88, 28, 135, 0.12) 38%, transparent 70%),
+    #050408;
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: rgba(168, 85, 247, 0.28);
+  border-radius: 9999px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background: rgba(168, 85, 247, 0.5);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

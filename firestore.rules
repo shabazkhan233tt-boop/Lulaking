@@ -1,0 +1,536 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSymbol(symbol) {
+      return symbol is string && symbol.size() >= 1 && symbol.size() <= 20 && symbol.matches('^[A-Z0-9_\\-]+$');
+    }
+
+    function isValidStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidUrl(val) {
+      return val is string && val.size() <= 500 && (
+        val == '' ||
+        val.matches('^https://.*') ||
+        val.matches('^/src/assets/images/.*') ||
+        val.matches('^/assets/.*')
+      );
+    }
+
+    function isFiniteNum(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    // Admin RBAC verified strictly on the backend (Firestore doc OR verified runtime email)
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'shabazkhan233tt@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUser(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'email', 'username', 'displayName', 'virtualBalance',
+        'startingBalance', 'totalInvested', 'role', 'status', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'email', 'username', 'displayName', 'photoURL', 'virtualBalance',
+        'startingBalance', 'totalInvested', 'role', 'status', 'createdAt', 'updatedAt'
+      ])
+      && data.uid == userId
+      && isValidId(data.uid)
+      && isValidStr(data.email, 3, 254)
+      && isValidStr(data.username, 2, 40)
+      && isValidStr(data.displayName, 1, 60)
+      && (!('photoURL' in data) || isValidUrl(data.photoURL))
+      && isFiniteNum(data.virtualBalance, 0, 10000000)
+      && isFiniteNum(data.startingBalance, 0, 10000000)
+      && isFiniteNum(data.totalInvested, 0, 10000000)
+      && (data.role in ['user', 'admin'])
+      && (data.status in ['active', 'suspended'])
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'username', 'totalValue', 'weeklyReturnPct',
+        'monthlyReturnPct', 'profitAmount', 'tradesCount', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'username', 'photoURL', 'totalValue', 'weeklyReturnPct',
+        'monthlyReturnPct', 'profitAmount', 'tradesCount', 'badge', 'updatedAt'
+      ])
+      && data.uid == userId
+      && isValidId(data.uid)
+      && isValidStr(data.username, 2, 40)
+      && (!('photoURL' in data) || isValidUrl(data.photoURL))
+      && isFiniteNum(data.totalValue, 0, 50000000)
+      && isFiniteNum(data.weeklyReturnPct, -100, 10000)
+      && isFiniteNum(data.monthlyReturnPct, -100, 10000)
+      && isFiniteNum(data.profitAmount, -10000000, 50000000)
+      && isFiniteNum(data.tradesCount, 0, 100000)
+      && (!('badge' in data) || isValidStr(data.badge, 0, 32))
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidHolding(data, userId, symbol) {
+      return data.keys().hasAll([
+        'uid', 'symbol', 'companyName', 'exchange', 'quantity', 'avgPrice', 'sector', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'symbol', 'companyName', 'exchange', 'quantity', 'avgPrice', 'sector', 'updatedAt'
+      ])
+      && data.uid == userId
+      && data.symbol == symbol
+      && isValidSymbol(data.symbol)
+      && isValidStr(data.companyName, 1, 80)
+      && isValidStr(data.exchange, 1, 16)
+      && isFiniteNum(data.quantity, 0.0001, 1000000)
+      && isFiniteNum(data.avgPrice, 0.01, 1000000)
+      && isValidStr(data.sector, 1, 40)
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'symbol', 'companyName', 'type', 'quantity', 'price', 'totalAmount', 'status', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'symbol', 'companyName', 'type', 'quantity', 'price', 'totalAmount', 'status', 'createdAt'
+      ])
+      && data.uid == userId
+      && isValidSymbol(data.symbol)
+      && isValidStr(data.companyName, 1, 80)
+      && (data.type in ['BUY', 'SELL', 'VIRTUAL_TOPUP'])
+      && isFiniteNum(data.quantity, 0, 1000000)
+      && isFiniteNum(data.price, 0, 1000000)
+      && isFiniteNum(data.totalAmount, 0, 10000000)
+      && data.status == 'COMPLETED'
+      && data.createdAt == request.time;
+    }
+
+    function isValidWatchlistItem(data, userId, symbol) {
+      return data.keys().hasAll(['uid', 'symbol', 'addedAt'])
+      && data.keys().hasOnly(['uid', 'symbol', 'addedAt'])
+      && data.uid == userId
+      && data.symbol == symbol
+      && isValidSymbol(data.symbol)
+      && data.addedAt == request.time;
+    }
+
+    function isValidNotification(data, userId) {
+      return data.keys().hasAll(['uid', 'title', 'message', 'type', 'read', 'createdAt'])
+      && data.keys().hasOnly(['uid', 'title', 'message', 'type', 'read', 'createdAt'])
+      && data.uid == userId
+      && isValidStr(data.title, 1, 100)
+      && isValidStr(data.message, 1, 400)
+      && (data.type in ['BUY', 'SELL', 'LEARN', 'ADMIN', 'REWARD'])
+      && data.read is bool
+      && data.createdAt is timestamp;
+    }
+
+    function isValidLearningProgress(data, userId, courseId) {
+      return data.keys().hasAll([
+        'uid', 'courseId', 'completedLessons', 'quizScore', 'quizPassed', 'completed', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'courseId', 'completedLessons', 'quizScore', 'quizPassed', 'completed', 'updatedAt'
+      ])
+      && data.uid == userId
+      && data.courseId == courseId
+      && isValidId(data.courseId)
+      && data.completedLessons is list
+      && data.completedLessons.size() <= 50
+      && (data.completedLessons.size() == 0 || data.completedLessons[0] is string)
+      && isFiniteNum(data.quizScore, 0, 100)
+      && data.quizPassed is bool
+      && data.completed is bool
+      && data.updatedAt == request.time;
+    }
+
+    function isValidQuizResult(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'courseId', 'score', 'totalQuestions', 'correctAnswers', 'passed', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'courseId', 'score', 'totalQuestions', 'correctAnswers', 'passed', 'createdAt'
+      ])
+      && data.uid == userId
+      && isValidId(data.courseId)
+      && isFiniteNum(data.score, 0, 100)
+      && isFiniteNum(data.totalQuestions, 1, 100)
+      && isFiniteNum(data.correctAnswers, 0, 100)
+      && data.passed is bool
+      && data.createdAt == request.time;
+    }
+
+    function isValidStock(data, symbol) {
+      return data.keys().hasAll([
+        'symbol', 'name', 'exchange', 'sector', 'price', 'previousClose', 'open', 'high', 'low',
+        'volume', 'marketCap', 'peRatio', 'week52High', 'week52Low', 'color', 'logoText',
+        'about', 'active', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'symbol', 'name', 'exchange', 'sector', 'price', 'previousClose', 'open', 'high', 'low',
+        'volume', 'marketCap', 'peRatio', 'week52High', 'week52Low', 'color', 'logoText',
+        'about', 'active', 'updatedAt'
+      ])
+      && data.symbol == symbol
+      && isValidSymbol(data.symbol)
+      && isValidStr(data.name, 1, 80)
+      && isValidStr(data.exchange, 1, 16)
+      && isValidStr(data.sector, 1, 40)
+      && isFiniteNum(data.price, 0.01, 1000000)
+      && isFiniteNum(data.previousClose, 0.01, 1000000)
+      && isFiniteNum(data.open, 0.01, 1000000)
+      && isFiniteNum(data.high, 0.01, 1000000)
+      && isFiniteNum(data.low, 0.01, 1000000)
+      && isValidStr(data.volume, 1, 24)
+      && isValidStr(data.marketCap, 1, 32)
+      && isFiniteNum(data.peRatio, 0, 10000)
+      && isFiniteNum(data.week52High, 0.01, 1000000)
+      && isFiniteNum(data.week52Low, 0.01, 1000000)
+      && isValidStr(data.color, 1, 24)
+      && isValidStr(data.logoText, 1, 6)
+      && isValidStr(data.about, 1, 600)
+      && data.active is bool
+      && data.updatedAt == request.time;
+    }
+
+    function isValidCourse(data, courseId) {
+      return data.keys().hasAll([
+        'id', 'title', 'description', 'level', 'durationMinutes', 'category',
+        'order', 'lessons', 'quiz', 'published', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'title', 'description', 'level', 'durationMinutes', 'category',
+        'order', 'lessons', 'quiz', 'published', 'updatedAt'
+      ])
+      && data.id == courseId
+      && isValidId(data.id)
+      && isValidStr(data.title, 1, 100)
+      && isValidStr(data.description, 1, 400)
+      && (data.level in ['Beginner', 'Intermediate', 'Advanced'])
+      && isFiniteNum(data.durationMinutes, 1, 600)
+      && isValidStr(data.category, 1, 40)
+      && isFiniteNum(data.order, 0, 1000)
+      && data.lessons is list && data.lessons.size() <= 30
+      && data.quiz is list && data.quiz.size() <= 30
+      && data.published is bool
+      && data.updatedAt == request.time;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['title', 'message', 'priority', 'createdBy', 'createdAt'])
+      && data.keys().hasOnly(['title', 'message', 'priority', 'createdBy', 'createdAt'])
+      && isValidStr(data.title, 1, 100)
+      && isValidStr(data.message, 1, 500)
+      && (data.priority in ['normal', 'high'])
+      && isValidId(data.createdBy)
+      && data.createdBy == request.auth.uid
+      && data.createdAt == request.time;
+    }
+
+    function isValidAppConfig(data) {
+      return data.keys().hasAll([
+        'defaultVirtualBalance', 'maxVirtualTopUp', 'maintenanceMode',
+        'simulatorVolatility', 'bannerTitle', 'bannerSubtitle', 'leaderboardEnabled', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'defaultVirtualBalance', 'maxVirtualTopUp', 'maintenanceMode',
+        'simulatorVolatility', 'bannerTitle', 'bannerSubtitle', 'leaderboardEnabled', 'updatedAt'
+      ])
+      && isFiniteNum(data.defaultVirtualBalance, 1000, 1000000)
+      && isFiniteNum(data.maxVirtualTopUp, 0, 500000)
+      && data.maintenanceMode is bool
+      && isFiniteNum(data.simulatorVolatility, 0.1, 10)
+      && isValidStr(data.bannerTitle, 1, 80)
+      && isValidStr(data.bannerSubtitle, 1, 120)
+      && data.leaderboardEnabled is bool
+      && data.updatedAt == request.time;
+    }
+
+    function isValidAdminRecord(data, userId) {
+      return data.keys().hasAll(['uid', 'grantedBy', 'createdAt'])
+      && data.keys().hasOnly(['uid', 'grantedBy', 'createdAt'])
+      && data.uid == userId
+      && isValidId(data.uid)
+      && isValidId(data.grantedBy)
+      && data.createdAt == request.time;
+    }
+
+    // --- Health check doc (read-only) ---
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // --- Private Users (PII isolated) ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isValidUser(incoming(), userId)
+        && isOwner(userId)
+        && incoming().role == 'user'
+        && incoming().status == 'active'
+        && incoming().virtualBalance <= 200000
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isValidUser(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && existing().status == 'active'
+            && incoming().role == existing().role
+            && incoming().status == existing().status
+            && incoming().email == existing().email
+            && incoming().startingBalance == existing().startingBalance
+            && (
+              // Action: Edit Profile
+              incoming().diff(existing()).affectedKeys().hasOnly(['username', 'displayName', 'photoURL', 'updatedAt']) ||
+              // Action: Virtual Trade / Simulated Top-Up
+              incoming().diff(existing()).affectedKeys().hasOnly(['virtualBalance', 'totalInvested', 'updatedAt'])
+            )
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+
+      // Subcollection: Holdings
+      match /holdings/{symbol} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidSymbol(symbol) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isValidSymbol(symbol)
+          && isValidHolding(incoming(), userId, symbol)
+          && incoming().updatedAt == request.time
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isSignedIn()
+          && isValidId(userId)
+          && isValidSymbol(symbol)
+          && isValidHolding(incoming(), userId, symbol)
+          && incoming().uid == existing().uid
+          && incoming().symbol == existing().symbol
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['quantity', 'avgPrice', 'updatedAt']))
+          );
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidSymbol(symbol) && (isOwner(userId) || isAdmin());
+      }
+
+      // Subcollection: Transactions (immutable audit ledger)
+      match /transactions/{txId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(txId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(txId)
+          && isValidTransaction(incoming(), userId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if false;
+        allow delete: if isAdmin() && isValidId(userId) && isValidId(txId);
+      }
+
+      // Subcollection: Watchlist
+      match /watchlist/{symbol} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidSymbol(symbol) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isValidSymbol(symbol)
+          && isValidWatchlistItem(incoming(), userId, symbol)
+          && isOwner(userId);
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(userId) && isValidSymbol(symbol) && (isOwner(userId) || isAdmin());
+      }
+
+      // Subcollection: Notifications
+      match /notifications/{notifId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(notifId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(notifId)
+          && isValidNotification(incoming(), userId)
+          && incoming().createdAt == request.time
+          && (isOwner(userId) || isAdmin());
+
+        allow update: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(notifId)
+          && isValidNotification(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && (
+            isAdmin() ||
+            (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['read']))
+          );
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(notifId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Subcollection: Learning Progress
+      match /learningProgress/{courseId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(courseId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(courseId)
+          && isValidLearningProgress(incoming(), userId, courseId)
+          && isOwner(userId);
+
+        allow update: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(courseId)
+          && isValidLearningProgress(incoming(), userId, courseId)
+          && incoming().uid == existing().uid
+          && incoming().courseId == existing().courseId
+          && isOwner(userId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['completedLessons', 'quizScore', 'quizPassed', 'completed', 'updatedAt']);
+
+        allow delete: if isAdmin() && isValidId(userId) && isValidId(courseId);
+      }
+
+      // Subcollection: Quiz Results (immutable)
+      match /quizResults/{resultId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(resultId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(resultId)
+          && isValidQuizResult(incoming(), userId)
+          && isOwner(userId);
+
+        allow update: if false;
+        allow delete: if isAdmin() && isValidId(userId) && isValidId(resultId);
+      }
+    }
+
+    // --- Public Non-PII Leaderboard ---
+    match /leaderboard/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn();
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isValidLeaderboardEntry(incoming(), userId)
+        && incoming().updatedAt == request.time
+        && (isOwner(userId) || isAdmin());
+
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isValidLeaderboardEntry(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'username', 'photoURL', 'totalValue', 'weeklyReturnPct',
+            'monthlyReturnPct', 'profitAmount', 'tradesCount', 'badge', 'updatedAt'
+          ]))
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // --- Simulated Stocks Catalog (Public read, Admin write) ---
+    match /stocks/{symbol} {
+      allow get: if isValidSymbol(symbol);
+      allow list: if true;
+      allow create: if isAdmin() && isValidSymbol(symbol) && isValidStock(incoming(), symbol);
+      allow update: if isAdmin() && isValidSymbol(symbol) && isValidStock(incoming(), symbol);
+      allow delete: if isAdmin() && isValidSymbol(symbol);
+    }
+
+    // --- Educational Courses Catalog (Public read, Admin write) ---
+    match /courses/{courseId} {
+      allow get: if isValidId(courseId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(courseId) && isValidCourse(incoming(), courseId);
+      allow update: if isAdmin() && isValidId(courseId) && isValidCourse(incoming(), courseId);
+      allow delete: if isAdmin() && isValidId(courseId);
+    }
+
+    // --- Global Admin Announcements ---
+    match /announcements/{announcementId} {
+      allow get: if isSignedIn() && isValidId(announcementId);
+      allow list: if isSignedIn();
+      allow create: if isAdmin() && isValidId(announcementId) && isValidAnnouncement(incoming());
+      allow update: if isAdmin() && isValidId(announcementId) && isValidAnnouncement(incoming());
+      allow delete: if isAdmin() && isValidId(announcementId);
+    }
+
+    // --- Admin Registry (strict RBAC) ---
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(userId) && isValidAdminRecord(incoming(), userId);
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // --- Global App Configuration ---
+    match /appConfig/{configId} {
+      allow get: if isSignedIn() && isValidId(configId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(configId) && isValidAppConfig(incoming());
+      allow update: if isAdmin() && isValidId(configId) && isValidAppConfig(incoming());
+      allow delete: if isAdmin() && isValidId(configId);
+    }
+  }
+}
